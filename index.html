@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Секретное сообщение</title>
+<meta name="claude:search" content="Анимированная открытка с секретным сообщением: на чёрном экране печатаются строки терминала, кнопка открывает фиолетовое сердце, которое рисуется по контуру и гаснет в конце, из фразы «я тебя люблю» на разных языках. Love message, word heart.">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#000;overflow:hidden;height:100vh;height:100dvh;font:15px/1.6 "Fira Code",Menlo,Consolas,monospace;color:#eee}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#t{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;width:min(100%,460px);margin:auto;padding:20px;transition:opacity .7s;font-size:clamp(10px,3.45vw,15px);white-space:nowrap}
+#t p{margin:0;min-height:1.6em}
+#a{color:#b14dff;text-shadow:0 0 10px #a02bff}#b{font-weight:700}#b i{color:#43d675;font-style:normal}
+#m{font-style:italic;margin-top:20px!important}
+#go{opacity:0;transition:opacity .6s;margin-top:10px}
+#go.on{opacity:1}
+button{font:700 14px/1 inherit;font-family:inherit;letter-spacing:.08em;color:#fff;background:#7a14e6;border:1px solid #b566ff;padding:0 24px;min-height:50px;box-shadow:0 0 24px #9a2bffaa;cursor:pointer;display:flex;align-items:center;gap:12px}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+small{display:block;margin-top:16px;color:#aaa;font-size:13px}
+.off{opacity:0;pointer-events:none}
+</style></head><body>
+<canvas id="c" role="img" aria-label="Сердце из слов «я тебя люблю» на разных языках"></canvas>
+<div id="t"><p id="a"></p><p id="b"></p><p id="m"></p>
+<div id="go"><button id="k"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>СЕКРЕТНОЕ СООБЩЕНИЕ</button><small>(или просто нажми в любом месте)</small></div></div>
+<script>
+{
+// ===== МЕНЯЙ ЗДЕСЬ =====
+const MESSAGE = '> Секретное сообщение для тебя, открой его';
+const CENTER = '';            // имя, которое появится в центре сердца, например 'Аня'
+const COLOR = [160,72,255];   // цвет сердца (красный, зелёный, синий)
+const SECONDS = 12.5;           // за сколько секунд рисуется сердце
+const HOLD = 1;               // сколько секунд готовое сердце держится до затухания
+const WORDS = ['Я тебя люблю','I love you','Мен сені сүйемін','사랑해','我爱你','Te amo','Eu te amo','Ich liebe dich','Seni seviyorum','Jag älskar dig','ฉันรักเธอ','Je t’aime','Ti amo','愛してる','Kocham cię','Я тебе кохаю','Σ’ αγαπώ','Anh yêu em','Ik hou van jou','Aku cinta kamu','मैं तुमसे प्यार करता हूँ'];
+// =======================
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,still?0:ms));
+let W,H,S,items=[],t0=0,ready=false;
+const TWO=6.28318;
+// контур сердца: ширина 2, высота ~1.6
+const P=Array.from({length:361},(_,i)=>{const a=i/360*TWO;return[Math.sin(a)**3,-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)+2.5)/16*.89]});
+function runsAt(y){
+  const v=[];
+  for(let i=0;i<360;i++){const [a,b]=P[i],[e,f]=P[i+1];if((b<=y)!==(f<=y))v.push(a+(y-b)/(f-b)*(e-a))}
+  v.sort((a,b)=>a-b);const o=[];for(let i=0;i+1<v.length;i+=2)o.push([v[i],v[i+1]]);return o;
+}
+function build(){
+  const d=Math.min(devicePixelRatio||1,2);
+  W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+  S=Math.min(W/2.07,H/2.2);items=[];
+  const ys=P.map(p=>p[1]),top=Math.min(...ys)+.03,bot=Math.max(...ys)-.05,ROWS=23,step=(bot-top)/(ROWS-1)*S;let n=0;
+  for(let j=0;j<ROWS;j++){
+    const y=(top+(bot-top)*j/(ROWS-1))*S,runs=runsAt(y/S).map(q=>[(q[0]+.015)*S,(q[1]-.015)*S]).filter(q=>q[1]-q[0]>1);
+    runs.forEach(([l,r],ri)=>{
+      const row=[],len=r-l;let used=0;const gap=step*.5;
+      for(;;){
+        const size=step*(.46+Math.random()*.22),font='700 '+size+'px Arial,"Noto Sans",sans-serif';x.font=font;
+        const room=len-used-(row.length?gap:0);
+        let w=null,ww=0;
+        for(let i=0;i<WORDS.length&&!w;i++){const q=WORDS[(n*8+i)%WORDS.length],m=x.measureText(q).width;if(m<=room){w=q;ww=m}}
+        n++;if(!w)break;
+        used+=ww+(row.length?gap:0);row.push({w,font,ww});
+      }
+      if(!row.length&&len>step*.5){const f='700 '+step*.5+'px Arial,sans-serif';x.font=f;row.push({w:'사랑해',font:f,ww:x.measureText('사랑해').width});used=row[0].ww}
+      const extra=row.length>1?(len-used)/(row.length-1):0;
+      let p=row.length>1?l:(l+r-used)/2;
+      row.forEach((o,i)=>{
+        o.x=p;o.y=y;p+=o.ww+gap+extra;
+        // путь как в видео: от выемки вверх по правой половине, вниз к кончику, вверх слева и обратно к выемке
+        const a=i,b=row.length-1-i,layer=Math.min(a,b),two=runs.length>1,left=a<b||(a===b&&(two?ri===1:o.x+o.ww/2<0));
+        const seg=two?(ri===1?(left?0:1):(left?2:3)):(left?2:1);
+        o.k=layer*1000+seg*100+(seg===0||seg===2?ROWS-j:j);
+        items.push(o);
+      });
+    });
+  }
+  items.sort((a,b)=>a.k-b.k);
+  items.forEach((o,i)=>{o.t=i/items.length*SECONDS*1000;o.f=Math.random()<.3?SECONDS*1000+200+Math.random()*1000:0});
+}
+function draw(now){
+  x.clearRect(0,0,W,H);
+  if(t0){
+    const t=still?1e6:now-t0,end=SECONDS*1000+600,out=end+HOLD*1000;
+    const fade=still?1:Math.min(1,Math.max(0,1-(t-out)/800));   // в конце всё гаснет
+    x.save();x.translate(W/2,H/2);x.textBaseline='middle';x.textAlign='left';
+    for(const o of items){
+      const q=t-o.t;if(q<0)break;
+      let h=Math.min(1,Math.max(0,(q-350)/700));   // белое слово становится цветным
+      if(o.f&&t>o.f&&!still)h=Math.min(h,Math.min(1,Math.abs(t-o.f-250)/250));   // редкие белые вспышки
+      x.globalAlpha=fade*Math.min(1,q/300);
+      x.fillStyle='rgb('+COLOR.map(v=>Math.round(255+(v-255)*h))+')';
+      x.font=o.font;x.fillText(o.w,o.x,o.y);
+    }
+    if(CENTER&&t>end){
+      x.globalAlpha=fade*Math.min(1,(t-end)/600);x.textAlign='center';
+      let z=S*.36;x.font='800 '+z+'px Arial,sans-serif';
+      z*=Math.min(1,S*1.5/x.measureText(CENTER).width);x.font='800 '+z+'px Arial,sans-serif';
+      x.lineJoin='round';x.lineWidth=z*.35;x.strokeStyle='#000';x.strokeText(CENTER,0,-S*.2);
+      x.fillStyle='#fff';x.fillText(CENTER,0,-S*.2);
+    }
+    x.restore();
+  }
+  requestAnimationFrame(draw);
+}
+async function type(el,s,ms){for(let i=1;i<=s.length;i++){el.textContent=s.slice(0,i);await wait(ms)}}
+async function intro(){
+  await wait(500);
+  $('b').textContent='[status] ';
+  await type($('a'),'[system] Initializing heart.PROTOCOL_v2.0...',32);
+  await wait(250);const i=document.createElement('i');i.textContent='READY';$('b').append(i);
+  await wait(350);await type($('m'),MESSAGE,32);
+  $('go').classList.add('on');ready=true;
+}
+function open(){
+  if(!ready)return;
+  if(!t0){$('t').classList.add('off');$('k').tabIndex=-1;t0=performance.now()+600}
+  else if(performance.now()-t0>(SECONDS+HOLD)*1000+1400)t0=performance.now();   // показать ещё раз
+}
+build();requestAnimationFrame(draw);intro();
+addEventListener('resize',build);
+addEventListener('click',open);
+}
+</script></body></html>
